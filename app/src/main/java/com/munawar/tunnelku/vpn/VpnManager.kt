@@ -133,7 +133,7 @@ object VpnManager {
     }
 
     /** Statistik dibaca via refleksi agar tahan terhadap perbedaan tipe kunci Peer antar versi library. */
-    private fun readStats(b: BackendLike, tunnel: Tunnel): VpnStats {
+    private fun readStats(b: GoBackend, tunnel: Tunnel): VpnStats {
         return try {
             val getStatistics = b.javaClass.getMethod("getStatistics", Tunnel::class.java)
             val statistics = getStatistics.invoke(b, tunnel) ?: return VpnStats()
@@ -192,6 +192,4 @@ object VpnManager {
             Log.w(TAG, "stopForeground gagal: ${t.message}")
         }
     }
-
-    private interface BackendLike
 }
