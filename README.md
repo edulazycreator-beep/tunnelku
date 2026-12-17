@@ -1,2 +1,6 @@
-# tunnelku
-TunnelKu — klien WireGuard VPN asli (Kotlin, Jetpack Compose, Material 3)
+# TunnelKu
+
+Aplikasi Android (Kotlin + Jetpack Compose) yang dibuat oleh 9droid Android Builder.
+
+- Package: `com.munawar.tunnelku`
+- Build otomatis di GitHub Actions setiap push → unduh APK di tab **Actions** → run terbaru → **Artifacts** → `app-debug`.
