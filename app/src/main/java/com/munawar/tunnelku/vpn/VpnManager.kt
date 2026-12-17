@@ -54,9 +54,24 @@ object VpnManager {
 
     private class WgTunnel(private val tunnelName: String) : Tunnel {
         override fun getName(): String = tunnelName
+
         override fun onStateChange(newState: Tunnel.State?) {
             Log.d(TAG, "Tunnel $tunnelName state -> $newState")
+            if (newState == Tunnel.State.DOWN && currentTunnel === this) {
+                // VPN diputus sistem / izin dicabut / tunnel dihentikan dari luar.
+                currentTunnel = null
+                statsJob?.cancel()
+                statsJob = null
+                _status.value = VpnStatus.Disconnected
+                appContext?.let { ctx -> runCatching { stopForeground(ctx) } }
+            }
         }
+    }
+
+    /** Nama internal untuk GoBackend: hanya [a-zA-Z0-9_=+.-], maksimal 15 karakter. */
+    private fun wgName(entity: TunnelEntity): String {
+        val clean = entity.name.replace(Regex("[^a-zA-Z0-9_=+.-]"), "_").take(15)
+        return clean.ifEmpty { "tunnel" }
     }
 
     fun init(context: Context) {
@@ -78,15 +93,18 @@ object VpnManager {
                 _status.value = VpnStatus.Connecting(entity.name)
                 try {
                     val b = backend ?: GoBackend(ctx).also { backend = it }
-                    currentTunnel?.let { old -> runCatching { b.setState(old, Tunnel.State.DOWN) } }
+                    val old = currentTunnel
+                    if (old != null) {
+                        currentTunnel = null
+                        runCatching { b.setState(old, Tunnel.State.DOWN, null) }
+                    }
                     statsJob?.cancel()
-                    val tunnel = WgTunnel(entity.name)
+                    val tunnel = WgTunnel(wgName(entity))
                     val config = WgConf.buildConfig(entity.configText)
-                    b.setUp(tunnel, config)
                     currentTunnel = tunnel
-                    b.setState(tunnel, Tunnel.State.UP)
-                    _status.value = VpnStatus.Connected(entity.name)
                     startForeground(ctx, entity.name, entity.id)
+                    b.setState(tunnel, Tunnel.State.UP, config)
+                    _status.value = VpnStatus.Connected(entity.name)
                     startStatsLoop(b, tunnel, entity.name)
                 } catch (t: Throwable) {
                     Log.e(TAG, "connect gagal", t)
@@ -106,7 +124,7 @@ object VpnManager {
                 val b = backend
                 val tunnel = currentTunnel
                 if (b != null && tunnel != null) {
-                    runCatching { b.setState(tunnel, Tunnel.State.DOWN) }
+                    runCatching { b.setState(tunnel, Tunnel.State.DOWN, null) }
                 }
                 currentTunnel = null
                 _status.value = VpnStatus.Disconnected
@@ -156,11 +174,27 @@ object VpnManager {
         }
     }
 
-    private fun longOf(target: Any, methodName: String): Long = try {
-        val value = target.javaClass.methods.firstOrNull { it.name == methodName }?.invoke(target)
-        (value as? Number)?.toLong() ?: 0L
-    } catch (t: Throwable) {
-        0L
+    private fun longOf(target: Any, methodName: String): Long {
+        return try {
+            val method = target.javaClass.methods.firstOrNull { it.name == methodName } ?: return 0L
+            val value = method.invoke(target) ?: return 0L
+            when (value) {
+                is Number -> value.toLong()
+                else -> {
+                    // java.time.Instant (getLastHandshakeTime versi baru) atau Duration
+                    val epochMillis = runCatching {
+                        value.javaClass.getMethod("toEpochMilli").invoke(value) as? Number
+                    }.getOrNull()
+                    if (epochMillis != null) return epochMillis.toLong()
+                    val seconds = runCatching {
+                        value.javaClass.getMethod("getSeconds").invoke(value) as? Number
+                    }.getOrNull()
+                    seconds?.toLong()?.times(1000L) ?: 0L
+                }
+            }
+        } catch (t: Throwable) {
+            0L
+        }
     }
 
     private fun friendlyError(t: Throwable): String {
