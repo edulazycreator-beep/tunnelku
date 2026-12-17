@@ -1,27 +1,38 @@
 package com.munawar.tunnelku.ui
 
-import android.os.Build
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
-import androidx.compose.material3.dynamicDarkColorScheme
-import androidx.compose.material3.dynamicLightColorScheme
-import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
 
-private val Brand = Color(0xFF5B7CFA)
+// Palet gelap minimalis TunnelKu
+val Bg = Color(0xFF0E1116)
+val Surface = Color(0xFF161B22)
+val SurfaceAlt = Color(0xFF1D242E)
+val Accent = Color(0xFF5B7CFA)
+val TextMain = Color(0xFFE6EAF2)
+val TextDim = Color(0xFF9AA5B1)
+val Ok = Color(0xFF34D399)
+val Danger = Color(0xFFF87171)
+val Stroke = Color(0xFF232A35)
+
+private val TunnelKuColors = darkColorScheme(
+    primary = Accent,
+    onPrimary = Color.White,
+    secondary = Accent,
+    onSecondary = Color.White,
+    background = Bg,
+    onBackground = TextMain,
+    surface = Surface,
+    onSurface = TextMain,
+    surfaceVariant = SurfaceAlt,
+    onSurfaceVariant = TextDim,
+    outline = Stroke,
+    error = Danger,
+    onError = Color.White
+)
 
 @Composable
 fun AppTheme(content: @Composable () -> Unit) {
-    val dark = isSystemInDarkTheme()
-    val context = LocalContext.current
-    val scheme = when {
-        Build.VERSION.SDK_INT >= Build.VERSION_CODES.S ->
-            if (dark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
-        dark -> darkColorScheme(primary = Brand)
-        else -> lightColorScheme(primary = Brand)
-    }
-    MaterialTheme(colorScheme = scheme, content = content)
+    MaterialTheme(colorScheme = TunnelKuColors, content = content)
 }
